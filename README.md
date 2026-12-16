@@ -16,3 +16,13 @@ mv ~/DAWEB-2026/logstack ~/logstack
 ```
 
 Replace `<STUDENT_ID>` with your DNS-safe id in every file you copy to the host.
+
+## Check that you are ready for Unit 3
+
+`scripts/check-u03.sh` checks on `despliegue` that every Unit 1 and Unit 2 lab is in place and prints `OK` or `FAIL` with the lab to revisit.
+
+```bash
+mkdir -p ~/reservas/scripts
+curl -fsSL https://raw.githubusercontent.com/adrifez/DAWEB-2026/main/scripts/check-u03.sh -o ~/reservas/scripts/check-u03.sh
+bash ~/reservas/scripts/check-u03.sh
+```
