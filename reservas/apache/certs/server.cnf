@@ -1,0 +1,13 @@
+[req]
+distinguished_name = dn
+req_extensions = v3_req
+prompt = no
+
+[dn]
+CN = reservas.<STUDENT_ID>.despliegue.internal
+
+[v3_req]
+basicConstraints = CA:FALSE
+keyUsage = digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:reservas.<STUDENT_ID>.despliegue.internal, DNS:informes.<STUDENT_ID>.despliegue.internal
