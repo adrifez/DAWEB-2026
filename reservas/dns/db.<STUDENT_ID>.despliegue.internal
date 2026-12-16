@@ -1,0 +1,16 @@
+$TTL    86400
+@       IN      SOA     ns1.<STUDENT_ID>.despliegue.internal. admin.<STUDENT_ID>.despliegue.internal. (
+                        2026121101 ; serial YYYYMMDDnn
+                        3600       ; refresh
+                        900        ; retry
+                        604800     ; expire
+                        86400 )    ; minimum
+;
+@       IN      NS      ns1.<STUDENT_ID>.despliegue.internal.
+;
+ns1        IN      A       192.168.56.10
+despliegue IN      A       192.168.56.10
+reservas   IN      A       192.168.56.10
+auth       IN      A       192.168.56.10
+ldap       IN      A       192.168.56.10
+informes   IN      A       192.168.56.10

@@ -1,0 +1,23 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: apache
+    static_configs:
+      - targets: [localhost]
+        labels:
+          job: apache
+          host: despliegue
+          __path__: /var/log/apache2/*access*.log
+      - targets: [localhost]
+        labels:
+          job: apache-error
+          host: despliegue
+          __path__: /var/log/apache2/*error*.log

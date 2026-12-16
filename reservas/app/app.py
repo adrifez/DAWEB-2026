@@ -1,4 +1,7 @@
-"""Reservas booking board — Unit 1 starter.
+"""Reservas booking board — state after Units 1 and 2.
+
+Bearer tokens are issued by Keycloak (realm `daw`) and verified here with RS256
+against the realm JWKS (lab U1.5). The old HS256 issuer has been retired.
 
 Change APP_VERSION when you practise Continuous Deployment in Unit 5.
 """
@@ -16,10 +19,10 @@ from flask import Flask, g, jsonify, render_template_string, request, url_for
 
 APP_VERSION = "0.1.0"
 
-JWT_SECRET = os.environ.get("JWT_SECRET", "")
 JWT_ISSUER = os.environ.get("JWT_ISSUER", "")
-JWT_AUDIENCE = os.environ.get("JWT_AUDIENCE", "reservas-api")
-JWT_ALGORITHMS = ["HS256"]
+JWT_AUDIENCE = os.environ.get("JWT_AUDIENCE", "bookings-api")
+JWKS_URL = os.environ["JWKS_URL"]
+JWT_ALGORITHMS = ["RS256"]
 JWT_SKEW_SECONDS = 60
 
 DB_HOST = os.environ.get("DB_HOST", "db")
@@ -131,7 +134,7 @@ def init_db():
 
 
 def require_bearer(view):
-    """Validate Authorization: Bearer with HS256 (starter). Extend for RS256 in the JWT lab."""
+    """Validate Authorization: Bearer with RS256, using the signing key from Keycloak's JWKS."""
 
     @wraps(view)
     def wrapper(*args, **kwargs):
@@ -140,9 +143,10 @@ def require_bearer(view):
             return jsonify(error="missing_bearer"), 401
         token = header[7:].strip()
         try:
+            key = jwt.PyJWKClient(JWKS_URL).get_signing_key_from_jwt(token)
             claims = jwt.decode(
                 token,
-                JWT_SECRET,
+                key.key,
                 algorithms=JWT_ALGORITHMS,
                 issuer=JWT_ISSUER,
                 audience=JWT_AUDIENCE,

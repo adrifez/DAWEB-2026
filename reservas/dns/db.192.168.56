@@ -1,0 +1,5 @@
+$TTL 86400
+@   IN SOA ns1.<STUDENT_ID>.despliegue.internal. admin.<STUDENT_ID>.despliegue.internal. (
+            2026102901 3600 900 604800 86400 )
+@   IN NS  ns1.<STUDENT_ID>.despliegue.internal.
+10  IN PTR despliegue.<STUDENT_ID>.despliegue.internal.

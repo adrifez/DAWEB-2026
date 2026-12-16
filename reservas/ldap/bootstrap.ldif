@@ -1,0 +1,29 @@
+dn: ou=people,dc=daw,dc=internal
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,dc=daw,dc=internal
+objectClass: organizationalUnit
+ou: groups
+
+dn: uid=ana,ou=people,dc=daw,dc=internal
+objectClass: inetOrgPerson
+uid: ana
+cn: Ana
+sn: Lab
+mail: ana@daw.internal
+userPassword: ana-lab
+
+dn: uid=luis,ou=people,dc=daw,dc=internal
+objectClass: inetOrgPerson
+uid: luis
+cn: Luis
+sn: Lab
+mail: luis@daw.internal
+userPassword: luis-lab
+
+dn: cn=developers,ou=groups,dc=daw,dc=internal
+objectClass: groupOfNames
+cn: developers
+member: uid=ana,ou=people,dc=daw,dc=internal
+member: uid=luis,ou=people,dc=daw,dc=internal

@@ -1,6 +1,7 @@
-# Starter stack: app + auth + database only.
-# Apache, Tomcat, Gitea and the CI runner arrive in later units.
-# Set STUDENT_ID / BASE_DOMAIN / JWT_ISSUER in .env (see .env.example).
+# Reservas stack after Units 1 and 2: app + database + OpenLDAP + Keycloak.
+# The HS256 issuer (`auth`) was retired in lab U1.5; Keycloak issues RS256 tokens.
+# Apache (TLS, virtual hosts) and Tomcat run as packages on the host, not here.
+# Set the values in .env (see .env.example). Never commit .env.
 
 services:
   app:
@@ -12,25 +13,14 @@ services:
       DB_NAME: reservas
       DB_USER: reservas
       DB_PASSWORD: ${DB_PASSWORD}
-      JWT_SECRET: ${JWT_SECRET}
       JWT_ISSUER: ${JWT_ISSUER}
-      JWT_AUDIENCE: ${JWT_AUDIENCE:-reservas-api}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-bookings-api}
+      JWKS_URL: ${JWKS_URL}
       ATTACHMENTS_DIR: /data/attachments
     volumes:
       - attachments:/data/attachments
     depends_on:
       - db
-    restart: unless-stopped
-
-  auth:
-    build: ./auth
-    ports:
-      - "127.0.0.1:4000:4000"
-    environment:
-      JWT_SECRET: ${JWT_SECRET}
-      JWT_ISSUER: ${JWT_ISSUER}
-      JWT_AUDIENCE: ${JWT_AUDIENCE:-reservas-api}
-      TOKEN_TTL_SECONDS: ${TOKEN_TTL_SECONDS:-3600}
     restart: unless-stopped
 
   db:
@@ -43,6 +33,29 @@ services:
     volumes:
       - db_data:/var/lib/mysql
     restart: unless-stopped
+
+  ldap:
+    image: "osixia/openldap:1.5.0"
+    command: ["--copy-service"]
+    environment:
+      LDAP_ORGANISATION: "DAW"
+      LDAP_DOMAIN: "daw.internal"
+      LDAP_ADMIN_PASSWORD: "${LDAP_ADMIN_PASSWORD}"
+    volumes:
+      - ./ldap:/container/service/slapd/assets/config/bootstrap/ldif/custom
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: start-dev
+    environment:
+      KC_HOSTNAME: "http://127.0.0.1:8180"
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: "${KEYCLOAK_ADMIN_PASSWORD}"
+    ports:
+      - "127.0.0.1:8180:8080"
+    depends_on:
+      - ldap
 
 volumes:
   db_data:
