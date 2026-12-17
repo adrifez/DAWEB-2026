@@ -1,0 +1,188 @@
+[
+  {
+    "uid": "high-5xx",
+    "title": "High 5xx ratio",
+    "ruleGroup": "service-health",
+    "folderUID": "FOLDER_UID",
+    "condition": "C",
+    "for": "1m",
+    "noDataState": "OK",
+    "execErrState": "Error",
+    "labels": {
+      "team": "ops"
+    },
+    "annotations": {
+      "summary": "More than 5 % of responses on {{ $labels.vhost }} are server errors.",
+      "runbook": "Check the backend: docker compose ps in ~/reservas, systemctl status tomcat; then the Apache error log panel."
+    },
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "LOKI_UID",
+        "relativeTimeRange": {
+          "from": 300,
+          "to": 0
+        },
+        "model": {
+          "refId": "A",
+          "expr": "sum by (vhost) (rate({job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | status=~`5..` [5m])) / sum by (vhost) (rate({job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` [5m]))",
+          "queryType": "instant",
+          "instant": true
+        }
+      },
+      {
+        "refId": "B",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "B",
+          "type": "reduce",
+          "expression": "A",
+          "reducer": "last"
+        }
+      },
+      {
+        "refId": "C",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "C",
+          "type": "threshold",
+          "expression": "B",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [
+                  0.05
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "uid": "informes-bruteforce",
+    "title": "Informes brute force",
+    "ruleGroup": "service-health",
+    "folderUID": "FOLDER_UID",
+    "condition": "C",
+    "for": "0s",
+    "noDataState": "OK",
+    "execErrState": "Error",
+    "labels": {
+      "team": "ops"
+    },
+    "annotations": {
+      "summary": "More than 50 failed logins on Informes in 5 minutes.",
+      "runbook": "Find the client and agent in the 401 table; check the Tomcat log for LockOutRealm."
+    },
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "LOKI_UID",
+        "relativeTimeRange": {
+          "from": 300,
+          "to": 0
+        },
+        "model": {
+          "refId": "A",
+          "expr": "sum(count_over_time({job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"informes.+\" | status=\"401\" [5m]))",
+          "queryType": "instant",
+          "instant": true
+        }
+      },
+      {
+        "refId": "B",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "B",
+          "type": "reduce",
+          "expression": "A",
+          "reducer": "last"
+        }
+      },
+      {
+        "refId": "C",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "C",
+          "type": "threshold",
+          "expression": "B",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [
+                  50
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "uid": "slow-reservas",
+    "title": "Slow Reservas",
+    "ruleGroup": "service-health",
+    "folderUID": "FOLDER_UID",
+    "condition": "C",
+    "for": "1m",
+    "noDataState": "OK",
+    "execErrState": "Error",
+    "labels": {
+      "team": "ops"
+    },
+    "annotations": {
+      "summary": "p95 latency on Reservas is above 250 ms.",
+      "runbook": "Compare request rate with latency: load spike or slow backend? docker stats."
+    },
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "LOKI_UID",
+        "relativeTimeRange": {
+          "from": 300,
+          "to": 0
+        },
+        "model": {
+          "refId": "A",
+          "expr": "quantile_over_time(0.95, {job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"reservas.+\" | unwrap duration | __error__=\"\" [5m]) by (vhost) / 1000",
+          "queryType": "instant",
+          "instant": true
+        }
+      },
+      {
+        "refId": "B",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "B",
+          "type": "reduce",
+          "expression": "A",
+          "reducer": "last"
+        }
+      },
+      {
+        "refId": "C",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "C",
+          "type": "threshold",
+          "expression": "B",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [
+                  250
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

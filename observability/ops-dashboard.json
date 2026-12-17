@@ -1,0 +1,976 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_LOKI",
+      "label": "Loki",
+      "type": "datasource",
+      "pluginId": "loki",
+      "pluginName": "Loki"
+    }
+  ],
+  "title": "ops-<STUDENT_ID> (reference)",
+  "uid": "ops-reference",
+  "tags": [
+    "u03-challenge",
+    "reference"
+  ],
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "editable": true,
+  "templating": {
+    "list": [
+      {
+        "name": "site",
+        "label": "Site",
+        "type": "custom",
+        "query": "reservas,informes",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Now: is the service healthy? (last 5 minutes)",
+      "id": 1,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Traffic",
+      "description": "Requests per second over the last 5 minutes, per site. Zero on Reservas means nobody reaches it, or Apache stopped logging.",
+      "id": 2,
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 1
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (vhost) (rate({job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" [5m]))",
+          "refId": "A",
+          "legendFormat": "{{vhost}}",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "5xx error ratio",
+      "description": "Share of responses that are server errors. Above 5 %: the backend (app container or Tomcat) is failing. Alert: High 5xx ratio.",
+      "id": 3,
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 1
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (vhost) (rate({job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" | status=~`5..` [5m])) / sum by (vhost) (rate({job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" [5m]))",
+          "refId": "A",
+          "legendFormat": "{{vhost}}",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "p95 latency",
+      "description": "95 % of requests were served faster than this (Apache %D). Above 250 ms: overloaded backend. Alert: Slow Reservas.",
+      "id": 4,
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 1
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "quantile_over_time(0.95, {job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" | unwrap duration | __error__=\"\" [5m]) by (vhost) / 1000",
+          "refId": "A",
+          "legendFormat": "{{vhost}}",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 100
+              },
+              {
+                "color": "red",
+                "value": 250
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Informes auth failures",
+      "description": "401 responses on Informes in the last 5 minutes. A browser makes one before it sends the password; dozens mean someone is guessing. Alert: Informes brute force.",
+      "id": 5,
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 1
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" | vhost=~\"informes.+\" | status=\"401\" [5m]))",
+          "refId": "A",
+          "legendFormat": "401",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 20
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "type": "row",
+      "title": "Trends",
+      "id": 6,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Request rate by site",
+      "description": "Requests per second. A drop to zero is an outage or a logging problem; a spike is load or a scan.",
+      "id": 7,
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (vhost, port) (rate({job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" [$__auto]))",
+          "refId": "A",
+          "legendFormat": "{{vhost}}:{{port}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Responses by status class",
+      "description": "Stacked counts per class. 2xx is service, 3xx redirects (port 80), 4xx client errors and auth, 5xx server errors.",
+      "id": 8,
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (class) (count_over_time({job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" | label_format class=`{{ substr 0 1 .status }}xx` [$__auto]))",
+          "refId": "A",
+          "legendFormat": "{{class}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Error ratio by site",
+      "description": "4xx and 5xx as a share of all responses on each site.",
+      "id": 9,
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 15
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (vhost) (rate({job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" | status=~`4..` [$__auto])) / sum by (vhost) (rate({job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" [$__auto]))",
+          "refId": "A",
+          "legendFormat": "4xx {{vhost}}",
+          "queryType": "range"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (vhost) (rate({job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" | status=~`5..` [$__auto])) / sum by (vhost) (rate({job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" [$__auto]))",
+          "refId": "B",
+          "legendFormat": "5xx {{vhost}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Latency by site (Apache %D)",
+      "description": "Time Apache took to serve the request, including the backend. p50 is the usual request; p95 and p99 are the slow ones users notice.",
+      "id": 10,
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 15
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "quantile_over_time(0.5, {job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" | unwrap duration | __error__=\"\" [$__auto]) by (vhost) / 1000",
+          "refId": "A",
+          "legendFormat": "p50 {{vhost}}",
+          "queryType": "range"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "quantile_over_time(0.95, {job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" | unwrap duration | __error__=\"\" [$__auto]) by (vhost) / 1000",
+          "refId": "B",
+          "legendFormat": "p95 {{vhost}}",
+          "queryType": "range"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "quantile_over_time(0.99, {job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" | unwrap duration | __error__=\"\" [$__auto]) by (vhost) / 1000",
+          "refId": "C",
+          "legendFormat": "p99 {{vhost}}",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 250
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "row",
+      "title": "Who and what",
+      "id": 11,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 23
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Top paths",
+      "description": "Most requested paths in the selected range.",
+      "id": 12,
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 24
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "topk(10, sum by (vhost, path) (count_over_time({job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" [$__range])))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "requests"
+            },
+            "indexByName": {
+              "vhost": 0,
+              "path": 1,
+              "Value": 2
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "type": "table",
+      "title": "Top 404 paths",
+      "description": "Paths that do not exist. A list of /.env, /wp-login.php and similar is a scanner, not a broken link.",
+      "id": 13,
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 8,
+        "y": 24
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "topk(10, sum by (path) (count_over_time({job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" | status=\"404\" [$__range])))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "404s"
+            },
+            "indexByName": {
+              "path": 0,
+              "Value": 1
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "404s",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "type": "table",
+      "title": "Informes 401 by client and user agent",
+      "description": "Who is failing to log in to Informes. Apache logs - as the user on a 401, so the client address and agent are what identifies the source.",
+      "id": 14,
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 16,
+        "y": 24
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "topk(10, sum by (ip, agent) (count_over_time({job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" | vhost=~\"informes.+\" | status=\"401\" [$__range])))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "401s"
+            },
+            "indexByName": {
+              "ip": 0,
+              "agent": 1,
+              "Value": 2
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "401s",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "type": "row",
+      "title": "Evidence",
+      "id": 15,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 33
+      },
+      "panels": []
+    },
+    {
+      "type": "logs",
+      "title": "Server errors and auth failures (raw lines)",
+      "description": "The access lines behind the error panels: 5xx and 401.",
+      "id": 16,
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 34
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "{job=\"apache\"} |= \".despliegue.internal:\" | pattern `<vhost>:<port> <ip> <_> <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<agent>\" <duration>` | vhost=~\"(${site:regex})\\\\..+\" | status=~\"5..|401\"",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      }
+    },
+    {
+      "type": "logs",
+      "title": "Apache error log",
+      "description": "The error log stream: proxy failures (AH01114, AH00957) appear here when the backend is down.",
+      "id": 17,
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 34
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "{job=\"apache-error\"}",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      }
+    }
+  ]
+}
