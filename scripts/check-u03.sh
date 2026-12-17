@@ -105,6 +105,22 @@ check "https://reservas sends HSTS"        U2.2 "Header always set Strict-Transp
 check "https://informes → 401 without password" U2.1 "Basic auth on Informes (.htaccess + AllowOverride AuthConfig)" \
   test "$(http_code --cacert "$CA" "https://informes.$ZONE/")" = 401
 
+# Access logs must record the virtual host (%v), so Grafana can filter by name:
+# {job="apache"} |= "<STUDENT_ID>" only matches lines that contain the host.
+vhost_logs_ok() {
+  local files lines
+  files="$(grep -lE "^\s*ServerName\s+$1\s*$" "${APACHE_SITES:-/etc/apache2/sites-enabled}"/*.conf 2>/dev/null)"
+  [ -n "$files" ] || return 1
+  lines="$(grep -hE '^\s*CustomLog\s' $files)"
+  [ -n "$lines" ] || return 1
+  ! grep -vE 'vhost_combined|%v' <<<"$lines" | grep -q .
+}
+for name in reservas informes; do
+  check "$name vhost logs use vhost_combined" U2.3 \
+    "in every CustomLog of $name.conf use vhost_combined instead of combined, then reload apache2" \
+    vhost_logs_ok "$name.$ZONE"
+done
+
 # ---------------------------------------------------------------------------
 section "Reservas stack"
 
