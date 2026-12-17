@@ -79,7 +79,7 @@ dash["title"] = f"ops-{student}"
 status, result = call("POST", "/api/dashboards/db", {"dashboard": dash, "overwrite": True, "message": "guided session import"})
 print(f"Dashboard {dash['title']} -> {result.get('url', result.get('status'))}")
 
-folder_status, _ = call("POST", "/api/folders", {"uid": folder_uid, "title": f"ops-{student}"}, ok=(200, 201, 409, 412))
+folder_status, _ = call("POST", "/api/folders", {"uid": folder_uid, "title": f"ops-{student} alerts"}, ok=(200, 201, 409, 412))
 if folder_status not in (200, 201, 409, 412):
     raise SystemExit(f"Could not create the alert folder (HTTP {folder_status})")
 
@@ -88,9 +88,11 @@ with open(os.path.join(directory, "alert-rules.json")) as handle:
 for rule in rules:
     raw = json.dumps(rule).replace("LOKI_UID", loki_uid).replace("FOLDER_UID", folder_uid)
     rule = json.loads(raw)
-    status, result = call("POST", "/api/v1/provisioning/alert-rules", rule, ok=(200, 201, 409))
-    if status == 409:
+    status, result = call("POST", "/api/v1/provisioning/alert-rules", rule, ok=(200, 201, 400, 409))
+    if status in (400, 409) and "conflict" in json.dumps(result).lower():
         status, result = call("PUT", "/api/v1/provisioning/alert-rules/" + rule["uid"], rule)
+    elif status not in (200, 201):
+        raise SystemExit(f"Alert {rule['title']} was not saved (HTTP {status} {result})")
     print(f"Alert {rule['title']} -> {status}")
 
 print(f"Open the dashboard ops-{student}. Refresh the browser if it was already open.")
